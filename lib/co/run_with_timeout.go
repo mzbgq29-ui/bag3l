@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/dcaiafa/bag3l/internal/vm"
+	"github.com/dcaiafa/bag3l/lib/core"
 	libtime "github.com/dcaiafa/bag3l/lib/time"
 )
 
@@ -19,5 +20,5 @@ func run_with_timeout0(m *vm.VM, fn vm.Value, timeout libtime.Duration) error {
 		return err
 	}
 
-	return nil
+	return core.ContextError(ctx.Err())
 }

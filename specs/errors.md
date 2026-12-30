@@ -554,7 +554,7 @@ faults.
 | `error.IO` | `file.create`, `open`, `create_temp`, `stat`, `seek` (the seek itself), `read_all`, `write_to`, `remove`; `filepath.abs`, `eval_symlinks`, `is_dir`, `exists`, `rename`, `ls`, `remove`, `remove_all`, `mkdir`, `mkdir_all`, `mkdir_temp`; `os.home_dir`, `get_workdir`, `set_workdir`, `$home`; the functions of `prompt` when the terminal fails (no terminal, end of input); a failed read or write of a stream (below) |
 | `error.Parse` | `int.parse`, `float.parse`, `int.into` of a string, `json.decode`, `base64.decode` (corrupt input, from a string or a reader), `csv.decode` (malformed input, a record without a requested column), `time.parse`, `str.lines` (a line longer than `max_line_size`) |
 | `error.Exec` | a `Process` (`exec.exec`, `$exec`) that cannot start, exits with a non-zero status while it is read, or is killed by a signal it did not send itself; `exec.read_all` for a start failure or a kill (a non-zero exit is its result, not an error, as before) |
-| `error.Timeout` | `sleep` and a read of a `Process` when the deadline of `co.run_with_timeout` passes |
+| `error.Timeout` | `sleep` and a read of a `Process` when the deadline of `co.run_with_timeout` passes; `co.run_with_timeout` when its callback returns without an error after the deadline |
 
 Every other error of a builtin is a fault. That includes what the program
 gives a builtin of the table besides its input: the base of `int.parse`, the
@@ -601,7 +601,9 @@ command's standard error when it was not redirected.
 `core.ContextError`. `context.Canceled` stays a fault: it comes from an
 injected error, which replaces it before any `try` sees it (section 6.9).
 Only these two block cancellably; every other builtin ignores the deadline
-(section 9).
+(section 9). `co.run_with_timeout` also checks `ctx.Err()` after its callback
+returns without an error, and passes it through `core.ContextError`. An error
+from the callback takes precedence over the expired deadline.
 
 ### 6.9 Injected errors
 
@@ -799,8 +801,10 @@ plain error is already a fault.
 - **Most builtins ignore cancellation.** Only `sleep` and `Process` reads end
   when the deadline of `co.run_with_timeout` passes. CPU-bound code and every
   other blocking call (file I/O, standard input, `prompt`, file-system calls)
-  run to completion, and an injected error is delivered after they return. A
-  coroutine started inside `co.run_with_timeout` that blocks after it returns
+  run to completion, and an injected error is delivered after they return.
+  `co.run_with_timeout` reports an expired deadline when its callback returns
+  without an error; it does not interrupt computation. A coroutine started
+  inside `co.run_with_timeout` that blocks after it returns
   fails with `context.Canceled`, a fault.
 - **An error in a coroutine started with `co.start` is only logged.** It does
   not reach the code that started it.

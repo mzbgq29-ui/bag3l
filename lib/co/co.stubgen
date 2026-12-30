@@ -23,7 +23,7 @@ package "co"
 
 type Duration "github.com/dcaiafa/bag3l/lib/time".Duration
 
-// Calls a function and fails its waits when a time limit passes.
+// Calls a function with a time limit.
 //
 // `fn` is called with no arguments, and this function returns when it does.
 // What `fn` returns is dropped, and this function returns nothing. The limit
@@ -35,8 +35,11 @@ type Duration "github.com/dcaiafa/bag3l/lib/time".Duration
 // waiting stops with an [error.Timeout], and so does each one that `fn` runs
 // afterwards. Every other builtin ignores the limit: a loop that computes goes
 // on to its end. A `try` inside `fn` can catch the error and go on; one that
-// is not caught ends `fn` and is raised by this function. A limit set inside
-// `fn` that ends later than the outer one does not extend it.
+// is not caught ends `fn` and is raised by this function. If `fn` returns without
+// an error after the limit has passed, this function raises [error.Timeout],
+// even if `fn` never waited or caught a timeout itself. An error that `fn`
+// returns takes precedence over the expired limit. A limit set inside `fn`
+// that ends later than the outer one does not extend it.
 //
 // ```b3
 // import "co"
@@ -62,11 +65,10 @@ type Duration "github.com/dcaiafa/bag3l/lib/time".Duration
 //
 // @param fn the function to call. It takes no arguments; `nil`, or a value
 //   that cannot be called, is a fault.
-// @param timeout how long `fn` may take before its waits fail. See
-//   [time.Duration].
-// @error error.Timeout the limit passes while `fn` is in a [sleep] or reads a
-//   process, or `fn` does either after it has passed, and `fn` does not catch
-//   the error.
+// @param timeout how long `fn` may take before its waits fail or its normal
+//   return raises a timeout. It does not interrupt computation. See [time.Duration].
+// @error error.Timeout `fn` returns without an error after the limit passes,
+//   or it raises a timeout from [sleep] or reading a process.
 // @see sleep, exec.Process
 // @keywords deadline, limit, cancel, expire
 func run_with_timeout(fn Any?, timeout Duration)
